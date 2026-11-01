@@ -1,0 +1,19 @@
+__pycache__/
+.DS_Store
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Backups and decrypted personal data must remain outside version control.
+xwechat_backup/
+decrypted_backup/
+messages_export/
+*.key
+*.keyfile
+.env
+artifacts/
+README_raw.md
