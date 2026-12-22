@@ -8,8 +8,8 @@ so no disassembler or AI analysis is required for a new WeChat build.
 
 Workflow for a phone with a hot-patched (Tinker) WeChat::
 
-    uv run wc4-backup hook --from-device --write        # pull loaded lib, analyse, register
-    uv run --extra key wc4-backup key <backup> -o key   # hook now recognises the build
+    uv run wc4ndm hook --from-device --write        # pull loaded lib, analyse, register
+    uv run --extra key wc4ndm key <backup> -o key   # hook now recognises the build
 """
 from __future__ import annotations
 

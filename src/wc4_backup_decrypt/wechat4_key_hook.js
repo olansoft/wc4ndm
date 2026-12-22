@@ -1,5 +1,5 @@
 // AES-128-GCM candidate collector for Android WeChat (arm64).
-// Loaded by wc4_backup_decrypt.key (wc4-backup key); candidates are sent as binary messages.
+// Loaded by wc4_backup_decrypt.key (wc4ndm key); candidates are sent as binary messages.
 'use strict';
 // Build-specific layout, keyed by WeChat version. A build is recognised by matching the 16
 // bytes of one PLT stub; GOT slots are image-relative offsets read after the check passes.

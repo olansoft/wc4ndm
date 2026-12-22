@@ -372,7 +372,7 @@ def configure_decrypt(parser: argparse.ArgumentParser) -> None:
 def backup_main() -> int:
     from . import export, hook, key
 
-    parser = argparse.ArgumentParser(prog="wc4-backup", description="离线处理微信备份。")
+    parser = argparse.ArgumentParser(prog="wc4ndm", description="离线处理微信备份。")
     parser.add_argument("--version", action="version", version="%(prog)s " + __version__)
     commands = parser.add_subparsers(required=True, dest="command")
     configure_decrypt(commands.add_parser("decrypt", help="使用已有密钥解密备份"))

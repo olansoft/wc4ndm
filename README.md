@@ -1,24 +1,24 @@
-# 小而美 4 备份解密
+# wc4ndm（WeChat 4 Neat Decrypt Manager）
 
-离线提取密钥、解密并导出电脑端小而美 4 新版「备份与恢复」生成的备份文件。
+小而美 4 备份解密：离线提取密钥、解密并导出电脑端小而美 4 新版「备份与恢复」生成的备份文件。
 
 ## 命令一览
 
-在项目根目录运行 `uv run wc4-backup --help` 查看全部子命令；在其他目录运行时加上 `--project <path/to/repo>`。
+在项目根目录运行 `uv run wc4ndm --help` 查看全部子命令；在其他目录运行时加上 `--project <path/to/repo>`。
 
 | 命令                 | 作用                                                       | 额外依赖                                           |
 | -------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
-| `wc4-backup key`     | 通过 Frida 从运行中的 Android 小而美捕获并校验备份密钥     | 可选依赖 `key`（Frida）、USB 连接与 `frida-server` |
-| `wc4-backup hook`    | 解析 `libaff_biz.so` 的 ELF 导入信息，输出或写入 hook 偏移 | 仅 `--from-device` 需要 `adb` 与 root（`su`）      |
-| `wc4-backup decrypt` | 校验并解密单个备份目录（或用 `--check-key` 仅验密）        | 无（核心依赖 `cryptography`、`tqdm`）              |
-| `wc4-backup export`  | 将已解密的 `ChatPackage` 导出为 HTML 与 JSONL              | 无（仅标准库）                                     |
+| `wc4ndm key`     | 通过 Frida 从运行中的 Android 小而美捕获并校验备份密钥     | 可选依赖 `key`（Frida）、USB 连接与 `frida-server` |
+| `wc4ndm hook`    | 解析 `libaff_biz.so` 的 ELF 导入信息，输出或写入 hook 偏移 | 仅 `--from-device` 需要 `adb` 与 root（`su`）      |
+| `wc4ndm decrypt` | 校验并解密单个备份目录（或用 `--check-key` 仅验密）        | 无（核心依赖 `cryptography`、`tqdm`）              |
+| `wc4ndm export`  | 将已解密的 `ChatPackage` 导出为 HTML 与 JSONL              | 无（仅标准库）                                     |
 
 ## 运行环境
 
 - **小而美**：解密与导出支持电脑版 4.0 及以上版本的备份；密钥提取目前仅支持 Android 端（arm64），已验证构建见下文。
 - **Python**：3.10 及以上版本，推荐使用 `uv` 自动管理环境并安装核心依赖 `cryptography>=42` 与 `tqdm>=4.66`。
-- **Frida**（仅 `wc4-backup key`）：声明为可选依赖 `key`（`frida>=17.5.2`），通过 `uv run --extra key` 安装。设备端需以 root 运行与客户端**完全同版本**的 `frida-server`。在 Android 17 等新系统上，若 `frida-server` 日志出现 `Unable to save SELinux policy to the kernel`、注入报错 `agent connection closed unexpectedly`，先执行 `adb shell su -c 'setenforce 0'`。
-- **adb 与 root**（仅 `wc4-backup hook --from-device`）：用于读取运行中小而美进程的 `/proc/<pid>/maps` 并拉取实际加载的 `libaff_biz.so`。分析本地 `.so` 文件不需要 adb 或 root。
+- **Frida**（仅 `wc4ndm key`）：声明为可选依赖 `key`（`frida>=17.5.2`），通过 `uv run --extra key` 安装。设备端需以 root 运行与客户端**完全同版本**的 `frida-server`。在 Android 17 等新系统上，若 `frida-server` 日志出现 `Unable to save SELinux policy to the kernel`、注入报错 `agent connection closed unexpectedly`，先执行 `adb shell su -c 'setenforce 0'`。
+- **adb 与 root**（仅 `wc4ndm hook --from-device`）：用于读取运行中小而美进程的 `/proc/<pid>/maps` 并拉取实际加载的 `libaff_biz.so`。分析本地 `.so` 文件不需要 adb 或 root。
 
 ## 备份目录结构
 
@@ -43,7 +43,7 @@ xwechat_backup/wxid_<账号>/<设备哈希>/files/<备份编号>/   <- 单个备
 
 电脑端不保存备份解密密钥，必须在手机执行备份或恢复时从运行进程中动态捕获。
 
-**同一个长期增量备份目录中会包含多把独立密钥。** 小而美 4 按「30 天或 1 GiB」的阈值轮换密钥，并在 `RMFH` 头部的 `hdr[11:19]` 记录 64 位 `key_id`；当前 `wc4-backup key` 每次仅捕获并保存一把 16 字节 AES-128-GCM 密钥，只能解密对应 `key_id` 的文件（完整结论见 [RESEARCH.md](RESEARCH.md)）。此外，备份到 U 盘等移动存储设备所用的密钥与电脑备份不同，本工具目前仅面向电脑备份。
+**同一个长期增量备份目录中会包含多把独立密钥。** 小而美 4 按「30 天或 1 GiB」的阈值轮换密钥，并在 `RMFH` 头部的 `hdr[11:19]` 记录 64 位 `key_id`；当前 `wc4ndm key` 每次仅捕获并保存一把 16 字节 AES-128-GCM 密钥，只能解密对应 `key_id` 的文件（完整结论见 [RESEARCH.md](RESEARCH.md)）。此外，备份到 U 盘等移动存储设备所用的密钥与电脑备份不同，本工具目前仅面向电脑备份。
 
 ### 已验证构建
 
@@ -57,7 +57,7 @@ xwechat_backup/wxid_<账号>/<设备哈希>/files/<备份编号>/   <- 单个备
 
 即使 APK 版本号不变，小而美也可能通过 Tinker 热更新加载 `/data/data/com.tencent.mm/tinker/<patch>/...` 下的 `libaff_biz.so`，与 APK 内置库不同。
 
-遇到未收录的构建时，`wc4-backup hook` 可直接解析 ELF64 AArch64 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）得到三个 `EVP_*` 导入的 GOT 槽，并解码 `adrp/ldr/add/br` PLT 桩生成签名：
+遇到未收录的构建时，`wc4ndm hook` 可直接解析 ELF64 AArch64 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）得到三个 `EVP_*` 导入的 GOT 槽，并解码 `adrp/ldr/add/br` PLT 桩生成签名：
 
 - `--from-device`：通过 `adb`（需 root）定位小而美实际加载的 `libaff_biz.so`，拉取到 `samples/libaff_biz_<名称>.so`（非 Tinker 路径保存为 `samples/libaff_biz_apk.so`）；多台设备时用 `--serial <序列号>` 指定，多个小而美进程时可用 `--pid <PID>` 指定目标进程。
 - `--write`：按 SHA-256 去重后，将该构建追加到 [wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js) 的 `BUILDS` 表。
@@ -66,13 +66,13 @@ xwechat_backup/wxid_<账号>/<设备哈希>/files/<备份编号>/   <- 单个备
 
 ```sh
 # 手机已 root 且小而美正在运行：拉取实际加载的库、分析并注册
-uv run wc4-backup hook --from-device --write --version "8.0.82 (tinker xxxx)"
+uv run wc4ndm hook --from-device --write --version "8.0.82 (tinker xxxx)"
 
 # 指定进程（例如小而美的辅助进程）
-uv run wc4-backup hook --from-device --pid 12345 --write
+uv run wc4ndm hook --from-device --pid 12345 --write
 
 # 分析本地已有的 .so 文件
-uv run wc4-backup hook <path/to/libaff_biz.so> --json
+uv run wc4ndm hook <path/to/libaff_biz.so> --json
 ```
 
 只有当 `.rela.plt` 中缺少上述三个导入，或 PLT 桩不再是 `adrp/ldr/add/br` 序列时，才需要人工逆向。
@@ -82,7 +82,7 @@ uv run wc4-backup hook <path/to/libaff_biz.so> --json
 通过 USB 连接手机，确认小而美已启动且同版本 `frida-server` 正在以 root 运行，然后执行：
 
 ```sh
-uv run --extra key wc4-backup key <path/to/backup_no> \
+uv run --extra key wc4ndm key <path/to/backup_no> \
   -o <path/to/wechat-backup.key>
 ```
 
@@ -97,13 +97,13 @@ uv run --extra key wc4-backup key <path/to/backup_no> \
 
 ```sh
 # 单密钥备份
-uv run wc4-backup decrypt <path/to/backup_no> \
+uv run wc4ndm decrypt <path/to/backup_no> \
   --key-file <path/to/wechat-backup.key> \
   -o <path/to/decrypt_backup_no> \
   --extract-media
 
 # 多 key_id 备份（使用 probe_key_ids.py 生成的 JSONL 映射表）
-uv run wc4-backup decrypt <path/to/backup_no> \
+uv run wc4ndm decrypt <path/to/backup_no> \
   --key-map <path/to/probe_keys.jsonl> \
   -o <path/to/decrypt_backup_no> \
   --extract-media
@@ -113,16 +113,16 @@ uv run wc4-backup decrypt <path/to/backup_no> \
 - `--key-file` 支持 16 / 24 / 32 字节原始二进制密钥，或 32 / 48 / 64 位十六进制文本（允许带 `0x`/`0X` 前缀、空格、冒号或连字符），分别对应 AES-128/192/256-GCM。
 - `--key-map` 读取包含 `key_id` 与 `key_hex` 的 JSONL 文件（可直接传入 `tools/probe_key_ids.py` 的输出），按每个文件 `RMFH` 头的 `hdr[11:19]` 自动选密；与 `--key-file` 互斥，且在开始解密前会预检是否缺少任何 `key_id`。
 - 省略 `--key-file` 和 `--key-map` 时，程序会隐藏回显并提示交互输入十六进制密钥。
-- 查看完整参数运行 `uv run wc4-backup decrypt --help`。
+- 查看完整参数运行 `uv run wc4ndm decrypt --help`。
 
 若只想验证密钥是否匹配某个备份，加上 `--check-key`（此时可省略 `-o`）：程序对备份内全部 `RMFH` 文件执行 GCM 认证，不创建输出目录、不写入任何文件。校验过程中通过 `tqdm` 进度条与 `logging` 输出进度（`ok`/`fail` 计数）、失败警告（终端最多逐条打印前 10 个）、按 `key_id` 的汇总及结果摘要（全部输出到标准错误）；全部通过返回 `0`，任一失败返回 `2`。如需保存包含每个文件通过与失败明细的完整 `DEBUG` 日志，可额外传入 `--log-file <path/to/check.log>`（文件必须不存在、父目录须已存在，写入权限为 `600`）。
 
 ```sh
-uv run wc4-backup decrypt <path/to/backup_no> \
+uv run wc4ndm decrypt <path/to/backup_no> \
   --key-map <path/to/probe_keys.jsonl> --check-key
 
 # 同时保存完整校验日志到文件
-uv run wc4-backup decrypt <path/to/backup_no> \
+uv run wc4ndm decrypt <path/to/backup_no> \
   --key-map <path/to/probe_keys.jsonl> --check-key \
   --log-file <path/to/check.log>
 ```
@@ -143,7 +143,7 @@ uv run wc4-backup decrypt <path/to/backup_no> \
 ### 使用方法
 
 ```sh
-uv run wc4-backup export <path/to/decrypt_backup_no> \
+uv run wc4ndm export <path/to/decrypt_backup_no> \
   -o <path/to/export_backup_no>
 ```
 

@@ -84,7 +84,7 @@ def capture(backup: Path, output: Path, pid: int | None) -> bool:
     try:
         import frida
     except ImportError as exc:  # pragma: no cover - depends on optional dependency
-        raise CaptureError("未安装 Frida；请使用 `uv run --extra key wc4-backup key ...` 运行。") from exc
+        raise CaptureError("未安装 Frida；请使用 `uv run --extra key wc4ndm key ...` 运行。") from exc
 
     print(f"已加载 {len(samples)} 个备份文件，候选密钥只在内存中验证。", flush=True)
     done = threading.Event()

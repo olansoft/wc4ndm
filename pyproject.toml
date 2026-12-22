@@ -14,7 +14,7 @@ dependencies = ["cryptography>=42", "tqdm>=4.66"]
 key = ["frida>=17.5.2"]
 
 [project.scripts]
-wc4-backup = "wc4_backup_decrypt.cli:backup_main"
+wc4ndm = "wc4_backup_decrypt.cli:backup_main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/wc4_backup_decrypt"]
