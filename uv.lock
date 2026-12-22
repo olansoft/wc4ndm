@@ -118,6 +118,15 @@ wheels = [
 ]
 
 [[package]]
+name = "colorama"
+version = "0.4.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
 name = "cryptography"
 version = "50.0.2"
 source = { registry = "https://pypi.org/simple" }
@@ -188,6 +197,30 @@ wheels = [
 ]
 
 [[package]]
+name = "frida"
+version = "17.5.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d3/a4/dd00175555a97a0e200cc1b5547a60c039a5d37fa66e63fc4d323b5eec33/frida-17.5.2.tar.gz", hash = "sha256:a9d682427bea8e997b3f4314c4e6d367e2432c728cceba2c814fb77f210a700f", size = 925631, upload-time = "2025-12-15T21:17:51.441Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e4/71/2d1e6a8709907f106384c4ef1ee6682c085715a052df33c2b0228c7e3534/frida-17.5.2-cp37-abi3-macosx_10_13_x86_64.whl", hash = "sha256:cd839e9f06993c57e9a4237baff891f1e417c756b427744ce5a16bed751374a4", size = 23022407, upload-time = "2025-12-15T21:17:18.426Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/66/00e327405c5a2165405550be08d23e20664df379eb07434327072ad9a367/frida-17.5.2-cp37-abi3-macosx_11_0_arm64.whl", hash = "sha256:ba220d239e26673fc2c68aa0b8aa279b488d656c9e5fa758f8512e8855f9612c", size = 32379696, upload-time = "2025-12-15T21:17:22.94Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/d6/d97b3b5bc91cd8e02b56b5e4f4cfdc334f10c59ee4fbf721fb9788b2a2f6/frida-17.5.2-cp37-abi3-manylinux1_i686.whl", hash = "sha256:5b6d3c38b36d5c0f3c08b331556ff178b9d1ecd80003a0af86370b70b5f71061", size = 20440144, upload-time = "2025-12-15T21:17:25.236Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/fa/1bd0a231444b8207c38d6391be8d7ea5050cef5670b973a886ce62afd2d0/frida-17.5.2-cp37-abi3-manylinux1_x86_64.whl", hash = "sha256:68e90048bd51d5d91ade5cb36149bda586c40125701dd87b61375f4640aaa297", size = 32487428, upload-time = "2025-12-15T21:17:27.842Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/1b/26b6f137e70b3cf6f62611838934837b9474a453d9f6cba16fddaf6edab3/frida-17.5.2-cp37-abi3-manylinux2014_aarch64.whl", hash = "sha256:d5afc13848b00872fd4dec94729702bc60af797fcf146c0bc8afd77f95132d6d", size = 21155668, upload-time = "2025-12-15T21:17:29.831Z" },
+    { url = "https://files.pythonhosted.org/packages/51/8f/3f207c2669944f7f40b564bcd021b1e4cf6567f96aa1ec657c9c5740ba5a/frida-17.5.2-cp37-abi3-manylinux2014_armv7l.whl", hash = "sha256:1f5a347f14ee27bc15bedc2ae2c3bc60a27fe8a7fb4ea8fb8e8a80cebff85c12", size = 19118793, upload-time = "2025-12-15T21:17:31.801Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/a8/181dedf018799dab4bea92b70b3a819ecb9657c45628622e4cedfcc46313/frida-17.5.2-cp37-abi3-manylinux_2_17_aarch64.whl", hash = "sha256:4c5447df91942aace3fe9d76f60500db3e26b03e4ee767678d1135a945f8fd84", size = 21155667, upload-time = "2025-12-15T21:17:34.454Z" },
+    { url = "https://files.pythonhosted.org/packages/a2/d2/c8b1d3a017c0bcb50600e7d825394d79f9d54d4d408908cb6d0358592dc9/frida-17.5.2-cp37-abi3-manylinux_2_17_armv7l.whl", hash = "sha256:489782eee52b4cce83ca4e7a74890af05827bb3623facac6b0161ddc26477a4b", size = 19118793, upload-time = "2025-12-15T21:17:36.708Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/4e/8c9ceb28218c2714c6bffffb16df4f36afb8e0476bb7c1cee86733658e2d/frida-17.5.2-cp37-abi3-manylinux_2_5_i686.whl", hash = "sha256:166654c057cd6b164ed8de1bd53a09cc3c89a9ef1c34d02827674cf988a701ec", size = 20440146, upload-time = "2025-12-15T21:17:39.061Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/57/05789915a75d2ded8018abc7788731c6fa589ac4684a7d5014ef0ef8d491/frida-17.5.2-cp37-abi3-manylinux_2_5_x86_64.whl", hash = "sha256:e40453b67a6a029dda167adedbac401d60bb4309ac060529589393d0c93034ec", size = 32487432, upload-time = "2025-12-15T21:17:41.313Z" },
+    { url = "https://files.pythonhosted.org/packages/50/a1/8f32b080d396195a7730fb65596ec4578526a278d133ca14f46d97e098be/frida-17.5.2-cp37-abi3-win32.whl", hash = "sha256:3fbcde7f1f9a1ad2b560c4effee17bcc802ed453d854867fb1a081878c597ebb", size = 26678019, upload-time = "2025-12-15T21:17:43.625Z" },
+    { url = "https://files.pythonhosted.org/packages/72/9e/130a18d2273c3d025f3cbed8ca74f3ac24a269835788ee8008a0345d2d53/frida-17.5.2-cp37-abi3-win_amd64.whl", hash = "sha256:30877e0d568d4eca41196fa0152b7802b591529cd44ccff02770754e1890747c", size = 41807166, upload-time = "2025-12-15T21:17:45.982Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/a4/f0b11a64b9a2ab00e2c72f82aab6532386641c340079051d276c61db6130/frida-17.5.2-cp37-abi3-win_arm64.whl", hash = "sha256:7edb180de954c961409d28932d71e9cf3b878fb93c632ac2fc4a45afed058847", size = 51686531, upload-time = "2025-12-15T21:17:48.904Z" },
+]
+
+[[package]]
 name = "pycparser"
 version = "3.11"
 source = { registry = "https://pypi.org/simple" }
@@ -212,6 +245,18 @@ wheels = [
 ]
 
 [[package]]
+name = "tqdm"
+version = "4.70.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/68/5d/76f17d96e65e5f163a14e16be5e52e6b86aab549c9fd36a016e731256081/tqdm-4.70.2.tar.gz", hash = "sha256:ade66c02b42aad5b97ae4ac56d6a3811e1bba404be081ae325e95d510f39079c", size = 167685, upload-time = "2026-12-15T20:49:40.688Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/62/3b/1be88874b4a3ba59026e1eb28bf3a1e9b56641162e86cbfd38baeb3282d9/tqdm-4.70.2-py3-none-any.whl", hash = "sha256:5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e", size = 80326, upload-time = "2026-12-15T20:49:39.306Z" },
+]
+
+[[package]]
 name = "typing-extensions"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -226,7 +271,18 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
+    { name = "tqdm" },
+]
+
+[package.optional-dependencies]
+key = [
+    { name = "frida" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cryptography", specifier = ">=42" }]
+requires-dist = [
+    { name = "cryptography", specifier = ">=42" },
+    { name = "frida", marker = "extra == 'key'", specifier = ">=17.5.2" },
+    { name = "tqdm", specifier = ">=4.66" },
+]
+provides-extras = ["key"]

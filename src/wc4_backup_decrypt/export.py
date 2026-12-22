@@ -11,6 +11,8 @@ import json
 import os
 from pathlib import Path
 
+from .layout import LayoutError, require_unit
+
 
 class DecodeError(ValueError):
     pass
@@ -95,6 +97,10 @@ def export(source: Path, destination: Path):
         raise ValueError('输入路径必须是已解密备份目录。')
     if source == destination or source in destination.parents or destination in source.parents:
         raise ValueError('输出目录不能与输入目录相同或互相嵌套。')
+    if destination.exists():
+        raise ValueError(f'输出目录已存在，请选择一个新目录：{destination}')
+    if not destination.parent.is_dir():
+        raise ValueError(f'输出目录的父目录不存在：{destination.parent}')
     paths = sorted(p for p in source.rglob('*') if p.is_file() and not p.is_symlink() and p.parent.name == 'ChatPackage')
     if not paths:
         raise ValueError('未找到 ChatPackage 文件。')
@@ -145,18 +151,25 @@ def export(source: Path, destination: Path):
     return len(paths), counts
 
 
-def main():
-    parser = argparse.ArgumentParser(description='导出已解密微信 ChatPackage 的消息。')
-    parser.add_argument('source', type=Path, help='已解密的备份目录')
-    parser.add_argument('--output', '-o', type=Path, required=True, help='新建的输出目录')
-    args = parser.parse_args()
+def configure(parser: argparse.ArgumentParser):
+    parser.add_argument('source', type=Path, help='单个已解密的备份目录（<备份编号> 级目录，纯数字目录名）')
+    parser.add_argument('--output', '-o', type=Path, required=True, help='新建的输出目录（父目录须已存在）')
+    parser.set_defaults(handler=run)
+
+
+def run(args):
     try:
-        files, counts = export(args.source, args.output)
-    except (OSError, ValueError) as exc:
-        parser.exit(1, f'导出失败：{exc}\n')
+        source = require_unit(args.source, '导出')
+        output = args.output.expanduser()
+        files, counts = export(source, output)
+    except (OSError, ValueError, LayoutError) as exc:
+        raise SystemExit(f'导出失败：{exc}') from exc
     print(f'已导出 {files} 个聊天包，共 {sum(counts.values())} 条消息；类型计数：{dict(sorted(counts.items()))}')
-    print(f'输出目录：{args.output.resolve()}')
+    print(f'输出目录：{output.expanduser().resolve()}')
+    return 0
 
 
-if __name__ == '__main__':
-    main()
+def main():
+    parser = argparse.ArgumentParser(description="导出已解密微信 ChatPackage 的消息。")
+    configure(parser)
+    return run(parser.parse_args())
