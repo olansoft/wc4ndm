@@ -15,3 +15,7 @@ test/
 .env
 artifacts/
 README_raw.md
+
+# libaff_biz.so builds pulled by `hook --from-device` are large third-party binaries.
+samples/
+
