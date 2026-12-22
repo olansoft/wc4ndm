@@ -1,129 +1,167 @@
 # 小而美 4 备份解密
 
-本款工具针对电脑端小而美 4 的新版「备份与恢复」功能所生成的备份文件提供离线解密支持。
+离线提取密钥、解密并导出电脑端小而美 4 新版「备份与恢复」生成的备份文件。
 
-## 主要功能
+## 命令一览
 
-- **密钥提取**：项目包含适用于 Android 设备端的 Frida 捕获脚本，该脚本通过解析动态链接库导入表精准定位加密接口，并结合本地备份文件进行双向认证。
+在项目根目录运行 `uv run wc4-backup --help` 查看全部子命令；在其他目录运行时加上 `--project <path/to/repo>`。
 
-- **解密备份数据**：计算过程完全在本地设备环境当中执行，程序会严格校验 AES-128-GCM 认证标签，在确认数据完整无损之后方才写入明文数据。
-- **导出聊天记录**：可以将已解密的备份数据进一步导出为便于浏览的 HTML 网页以及适合进一步分析的 JSONL 数据流。
+| 命令                 | 作用                                                       | 额外依赖                                           |
+| -------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| `wc4-backup key`     | 通过 Frida 从运行中的 Android 小而美捕获并校验备份密钥     | 可选依赖 `key`（Frida）、USB 连接与 `frida-server` |
+| `wc4-backup hook`    | 解析 `libaff_biz.so` 的 ELF 导入信息，输出或写入 hook 偏移 | 仅 `--from-device` 需要 `adb` 与 root（`su`）      |
+| `wc4-backup decrypt` | 校验并解密单个备份目录（或用 `--check-key` 仅验密）        | 无（核心依赖 `cryptography`、`tqdm`）              |
+| `wc4-backup export`  | 将已解密的 `ChatPackage` 导出为 HTML 与 JSONL              | 无（仅标准库）                                     |
 
 ## 运行环境
 
-- **小而美**：仅支持电脑版小而美 4.0 或更高版本创建的备份文件；密钥提取流程目前仅实现 Android 端小而美，具体版本参见后文。
+- **小而美**：解密与导出支持电脑版 4.0 及以上版本的备份；密钥提取目前仅支持 Android 端（arm64），已验证构建见下文。
+- **Python**：3.10 及以上版本，推荐使用 `uv` 自动管理环境并安装核心依赖 `cryptography>=42` 与 `tqdm>=4.66`。
+- **Frida**（仅 `wc4-backup key`）：声明为可选依赖 `key`（`frida>=17.5.2`），通过 `uv run --extra key` 安装。设备端需以 root 运行与客户端**完全同版本**的 `frida-server`。在 Android 17 等新系统上，若 `frida-server` 日志出现 `Unable to save SELinux policy to the kernel`、注入报错 `agent connection closed unexpectedly`，先执行 `adb shell su -c 'setenforce 0'`。
+- **adb 与 root**（仅 `wc4-backup hook --from-device`）：用于读取运行中小而美进程的 `/proc/<pid>/maps` 并拉取实际加载的 `libaff_biz.so`。分析本地 `.so` 文件不需要 adb 或 root。
 
-- **Python**：Python 3.10 或者更高版本；推荐使用现代工具链 `uv` 自动完成项目依赖项的解析与隔离运行。
-- **动态调试工具**（仅在密钥提取流程需要）：Frida 17.5.2，并且移动设备端必须运行相匹配版本的 Frida Server 服务。
+## 备份目录结构
+
+电脑端每次「备份到电脑」会生成一个以纯数字命名的独立目录：
+
+```text
+xwechat_backup/wxid_<账号>/<设备哈希>/files/<备份编号>/   <- 单个备份
+    pkg.attr、pkg_info.dat、backup_time.dat、detail.dat ...
+    <账号哈希>/ChatPackage/...、Index/...、Media/...
+```
+
+`key`、`decrypt`、`export` 只接受纯数字命名的 `<备份编号>` 级目录（下文写作 `<path/to/backup_no>`），传入上级目录或非数字目录名会直接报错。
+
+除 `decrypt --check-key` 外，`key`、`decrypt`、`export` 都必须通过 `-o` / `--output` 显式指定输出路径：
+
+- `key` 的 `-o` 指定待创建的密钥文件路径（必须尚未存在，且父目录须已存在）。
+- `decrypt` 和 `export` 的 `-o` 指定待创建的 `<备份编号>` 级输出目录（必须尚未存在，且父目录须已存在）。
 
 ## 密钥提取
 
-### 机制说明与适用范围
+### 适用范围
 
-因为电脑端小而美在运行过程当中并不保存解密备份数据所需的对称密钥，所以该项密钥必须在移动端设备执行备份操作时从其运行进程当中动态提取。
+电脑端不保存备份解密密钥，必须在手机执行备份或恢复时从运行进程中动态捕获。
 
-**同一个小而美账号在同一台移动设备上多次向个人电脑执行备份时，各个备份数据所采用的对称密钥相同。需要特别说明的是，向移动存储设备（例如 U 盘）执行备份所采用的密钥与备份至个人电脑的密钥不同，本款工具当前仅支持获取备份至个人电脑时所使用的对称密钥。**
+**同一个长期增量备份目录中会包含多把独立密钥。** 小而美 4 按「30 天或 1 GiB」的阈值轮换密钥，并在 `RMFH` 头部的 `hdr[11:19]` 记录 64 位 `key_id`；当前 `wc4-backup key` 每次仅捕获并保存一把 16 字节 AES-128-GCM 密钥，只能解密对应 `key_id` 的文件（完整结论见 [RESEARCH.md](RESEARCH.md)）。此外，备份到 U 盘等移动存储设备所用的密钥与电脑备份不同，本工具目前仅面向电脑备份。
 
-### 已验证的运行环境
+### 已验证构建
 
-当前密钥捕获脚本已经在如下客户端环境通过验证：
+| `libaff_biz.so` SHA-256                                            | 客户端构建                                                           |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `6cbe9c6f29c0a1ccf9075dd7824d495c5b7fbc02cf90b796718a89fad051260b` | Android 小而美 8.0.79（3183，arm64）                                 |
+| `0d52011e17e606bac830a10dc660d12d9fba34a11f176c50d7fe0ae9981097f9` | Android 小而美 8.0.81（3220，arm64），APK 内置库                     |
+| `7020a5da2b515ce440636e0cc35cd367b56c6e6e0aa00ee87e1aa52f633e0387` | Android 小而美 8.0.81（3220，arm64）+ Tinker 热更新 `patch-3aeb5517` |
 
-| `libaff_biz.so` SHA-256 校验和 | 来源客户端环境 |
-| --- | --- |
-| `6cbe9c6f29c0a1ccf9075dd7824d495c5b7fbc02cf90b796718a89fad051260b` | Android 小而美 8.0.79（版本代码 3183，arm64 架构） |
+### 适配新版本或热更新
 
-如果需要在其他版本客户端当中提取密钥，请参阅后文的技术实现原理章节重新确认导入表偏移。
+即使 APK 版本号不变，小而美也可能通过 Tinker 热更新加载 `/data/data/com.tencent.mm/tinker/<patch>/...` 下的 `libaff_biz.so`，与 APK 内置库不同。
 
-### 操作步骤
+遇到未收录的构建时，`wc4-backup hook` 可直接解析 ELF64 AArch64 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）得到三个 `EVP_*` 导入的 GOT 槽，并解码 `adrp/ldr/add/br` PLT 桩生成签名：
 
-首先确保移动设备端已经启动小而美应用程序，并且正在运行相匹配版本的 Frida Server 服务。在计算机端连接移动设备之后，执行如下命令启动监听：
+- `--from-device`：通过 `adb`（需 root）定位小而美实际加载的 `libaff_biz.so`，拉取到 `samples/libaff_biz_<名称>.so`（非 Tinker 路径保存为 `samples/libaff_biz_apk.so`）；多台设备时用 `--serial <序列号>` 指定，多个小而美进程时可用 `--pid <PID>` 指定目标进程。
+- `--write`：按 SHA-256 去重后，将该构建追加到 [wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js) 的 `BUILDS` 表。
+- `--version`：指定写入 `BUILDS` 的版本标签（默认使用库文件名主干）。
+- `--json`：以 JSON 格式输出分析结果。
 
 ```sh
-uv run --with frida==17.5.2 python tools/capture_wechat4_key.py \
-  xwechat_backup --output /路径/到/wechat-backup.key
+# 手机已 root 且小而美正在运行：拉取实际加载的库、分析并注册
+uv run wc4-backup hook --from-device --write --version "8.0.82 (tinker xxxx)"
+
+# 指定进程（例如小而美的辅助进程）
+uv run wc4-backup hook --from-device --pid 12345 --write
+
+# 分析本地已有的 .so 文件
+uv run wc4-backup hook <path/to/libaff_biz.so> --json
 ```
 
-当终端界面显示观察器已经处于就绪状态之后，应当在移动设备端触发向个人电脑备份的操作流程。捕获程序将在内存当中使用本地备份文件的 GCM 认证标签对候选密钥进行即时校验，只有在候选密钥完全通过认证之后，程序才会创建文件权限为 `600` 的密钥文件。
+只有当 `.rela.plt` 中缺少上述三个导入，或 PLT 桩不再是 `adrp/ldr/add/br` 序列时，才需要人工逆向。
 
-为防止意外覆盖已有文件，命令行指定的密钥输出路径必须处于尚未创建的状态；如果目标设备存在多个相关联的进程，可以使用 `--pid` 参数显式指定小而美的主进程标识符。
+### 捕获密钥
 
-## 解密备份数据
-
-在成功获取解密密钥之后，可以通过解密程序对备份目录当中的加密文件实施批量解密。在首次运行程序时，`uv` 会自动依据项目配置文件安装并配置 `cryptography` 等必要的底层依赖项。
-
-### 操作步骤
-
-如果已经将对称密钥保存为文件，推荐使用 `--key-file` 参数指定密钥文件路径：
+通过 USB 连接手机，确认小而美已启动且同版本 `frida-server` 正在以 root 运行，然后执行：
 
 ```sh
-uv run --project . wc4-decrypt /路径/到/xwechat_backup/wxid_你的小而美账号 \
-  --key-file /路径/到/wechat-aes.key \
-  --output /路径/到/decrypted_backup \
+uv run --extra key wc4-backup key <path/to/backup_no> \
+  -o <path/to/wechat-backup.key>
+```
+
+- 终端提示「观察器已就绪」后，在手机上发起「备份到电脑」。
+- 候选密钥只在内存中与本地 `RMFH`/`RMFT` 文件（按体积从小到大排序）做 GCM 校验。首个通过至少一个文件认证的密钥会以权限 `600` 写入 16 字节原始二进制文件，随后程序退出。
+- `-o` / `--output` 为必选参数，指定文件必须不存在且父目录已存在；存在多个关联进程时可用 `--pid` 显式指定小而美主进程 PID。
+- 退出码：`0` 表示已捕获并保存；`1` 表示未捕获到有效密钥（例如按 `Ctrl+C` 中断）；`2` 表示参数、设备或脚本错误。
+
+## 解密备份
+
+### 使用方法
+
+```sh
+# 单密钥备份
+uv run wc4-backup decrypt <path/to/backup_no> \
+  --key-file <path/to/wechat-backup.key> \
+  -o <path/to/decrypt_backup_no> \
+  --extract-media
+
+# 多 key_id 备份（使用 probe_key_ids.py 生成的 JSONL 映射表）
+uv run wc4-backup decrypt <path/to/backup_no> \
+  --key-map <path/to/probe_keys.jsonl> \
+  -o <path/to/decrypt_backup_no> \
   --extract-media
 ```
 
-密钥文件支持包含 16 字节的原始二进制密钥，或者包含 32 位十六进制编码文本（文本格式允许携带空格、冒号或者连字符）。如果未显式提供 `--key-file` 参数，程序将在终端界面当中以隐藏回显的形式交互式请求输入 32 位十六进制密钥。
+- 除 `--check-key` 外，`-o` / `--output` 为必选参数，输出目录必须不存在且父目录已存在。
+- `--key-file` 支持 16 / 24 / 32 字节原始二进制密钥，或 32 / 48 / 64 位十六进制文本（允许带 `0x`/`0X` 前缀、空格、冒号或连字符），分别对应 AES-128/192/256-GCM。
+- `--key-map` 读取包含 `key_id` 与 `key_hex` 的 JSONL 文件（可直接传入 `tools/probe_key_ids.py` 的输出），按每个文件 `RMFH` 头的 `hdr[11:19]` 自动选密；与 `--key-file` 互斥，且在开始解密前会预检是否缺少任何 `key_id`。
+- 省略 `--key-file` 和 `--key-map` 时，程序会隐藏回显并提示交互输入十六进制密钥。
+- 查看完整参数运行 `uv run wc4-backup decrypt --help`。
 
-查阅完整的命令行参数配置，可以执行帮助命令：
+若只想验证密钥是否匹配某个备份，加上 `--check-key`（此时可省略 `-o`）：程序对备份内全部 `RMFH` 文件执行 GCM 认证，不创建输出目录、不写入任何文件。校验过程中通过 `tqdm` 进度条与 `logging` 输出进度（`ok`/`fail` 计数）、失败警告（终端最多逐条打印前 10 个）、按 `key_id` 的汇总及结果摘要（全部输出到标准错误）；全部通过返回 `0`，任一失败返回 `2`。如需保存包含每个文件通过与失败明细的完整 `DEBUG` 日志，可额外传入 `--log-file <path/to/check.log>`（文件必须不存在、父目录须已存在，写入权限为 `600`）。
 
 ```sh
-uv run --project . wc4-decrypt --help
+uv run wc4-backup decrypt <path/to/backup_no> \
+  --key-map <path/to/probe_keys.jsonl> --check-key
+
+# 同时保存完整校验日志到文件
+uv run wc4-backup decrypt <path/to/backup_no> \
+  --key-map <path/to/probe_keys.jsonl> --check-key \
+  --log-file <path/to/check.log>
 ```
 
-### 解密规则与数据输出规范
+### 解密规则与安全保护
 
-解密程序在执行过程当中遵循如下规则与安全约束机制：
-
-1. **输出目录保护**：为避免意外覆盖已有的重要数据，程序严格要求指定的输出目录必须处于尚未创建的状态；
-2. **目录结构保持**：解密程序会完整保留原始备份文件的相对层级目录结构，确保所有文件的相对路径与备份包内部保持完全一致；
-3. **输出格式映射**：
-   - 聊天数据包与索引文件解密之后统一保存为 Protocol Buffers 格式的 `.pb` 文件；
-   - 其余 `RMFH` 格式元数据解密之后保存为数据明文 `.dec` 文件；
-   - 媒体密文归档解密之后保存为未压缩的 `.tar` 归档文件；
-4. **媒体自动化解包**：当在命令行当中指定 `--extract-media` 参数时，程序将自动对媒体 `.tar` 归档当中的常规文件与目录实施解包操作。如果解包过程中检测到绝对路径、目录穿越路径、符号链接或者特殊设备文件，程序将立即终止运行并且自动清理本次产生的不完整输出文件；
-5. **内存处理与校验回滚**：解密程序在内存当中以单个文件为单元执行加载与运算。如果因为密钥不匹配或者文件数据损坏而导致 GCM 认证标签校验失败，程序将中止操作并且自动删除当前产生的不完整文件。
+1. **输出目录检查**：输出目录必须不存在、父目录必须已存在，且不能与备份目录相同或互相嵌套。
+2. **文件筛选与层级保持**：仅处理非符号链接且前 4 字节为 `RMFH` 的普通文件，并保留原始相对目录结构；目录中没有 `RMFH` 文件时报错退出。
+3. **输出命名规则**：
+   - 以 `.tar.enc` 结尾的文件去掉 `.enc`，保存为 `.tar`；
+   - 直接位于 `ChatPackage/` 或 `Index/` 目录下的文件追加 `.pb`；
+   - 其余文件追加 `.dec`。
+4. **媒体解包（`--extract-media`）**：写入 `.tar` 后，仅解包普通文件与目录到同名目录（去掉 `.tar` 后缀）。检测到 NUL 字节、绝对路径、`.`/`..` 穿越、符号链接、特殊文件或越界路径时立即中止。
+5. **内存校验与失败回滚**：每个文件在内存中完成解密与 GCM 校验后再写入磁盘。解密、写入或解包任一步失败，程序都会中止并删除本次创建的整个输出目录。
 
 ## 导出聊天记录
 
-### 操作步骤
-
-解密生成的 `ChatPackage` 文件包含消息类型编号、会话参与者标识、消息正文字段以及消息生成时间戳。在解密操作完成之后，可以运行消息导出工具将数据解析为可视化网页与结构化数据文件：
+### 使用方法
 
 ```sh
-uv run --no-project python tools/export_chat_messages.py decrypted_backup --output messages_export
+uv run wc4-backup export <path/to/decrypt_backup_no> \
+  -o <path/to/export_backup_no>
 ```
 
-### 导出文件规范
+这里的输入 `<path/to/decrypt_backup_no>` 为已解密的备份目录；`-o` / `--output` 为必选参数。
 
-指定的导出目录同样必须处于尚未创建的状态。导出程序运行完毕之后，目标目录内部将包含如下生成文件：
+### 输出文件与权限
 
-- `messages.html`：可视化聊天展示页面，可以直接在网页浏览器当中打开查阅，页面时间戳统一采用协调世界时（UTC）标准予以显示；
-- `messages.jsonl`：按行序列化的消息记录文件，每行对应单条消息的全部解析字段以及原始 Protocol Buffers 字节数据。为完整保留数值精度与原始二进制数据，64 位整型数值均转换为十进制字符串予以存储，二进制数据字段则转换为 Base64 编码字符串予以保存；
-- `envelopes.jsonl`：记录各个聊天数据包外部封装层的元数据属性。
+程序会扫描输入目录下直接位于 `ChatPackage/` 中的非符号链接普通文件。输出目录必须不存在、父目录必须已存在，且不能与输入目录相同或互相嵌套；导出中途出错时，程序会删除已创建的输出目录并返回非零退出码。
 
-导出程序会将生成目录的文件访问权限配置为 `700`，并将内部所有生成文件的文件访问权限配置为 `600`。
+生成的目录权限为 `700`，以下文件权限均为 `600`：
 
-在导出的数据当中，纯文本消息的正文可以直接阅读；富媒体消息（例如图片、文件传输以及各类卡片消息）将如实保留原始的 XML 结构体或者媒体资源引用标识符，方便用户进行针对性的二次数据解析。
+- `messages.html`：独立 HTML 页面，可直接用浏览器打开。时间按 UTC 显示，正文经过 HTML 转义；富媒体消息保留原始 XML 或引用。若字段 4 不是有效 UTF-8，页面会显示占位提示并指向 JSONL。
+- `messages.jsonl`：每行一条消息，包含 `source`、`record_index`、`type`、`field_2`、`field_3`、`content`、`timestamp_ms`（十进制字符串或 `null`）、`time_utc`（UTC ISO-8601，精确到毫秒）、`fields`（全部原始 protobuf 字段：整数记为 `{"uint64": "<十进制字符串>"}`，字节记为 `{"base64": "<Base64>"}`）以及 `raw_message_base64`。
+- `envelopes.jsonl`：每行一个 `ChatPackage` 文件，记录 `source`、`record_count`、`other_top_fields` 和 `other_group_fields`。
 
-## 技术实现原理
+## 技术研究
 
-### 备份封装格式
-
-小而美 4 备份文件采用了专有的数据封装结构。每个加密文件的文件头部与文件尾部各自包含固定长度为 128 字节的封装数据块：
-
-- **初始向量（Nonce）**：位于文件头部偏移 19 字节处，固定长度为 12 字节；
-- **认证标签（GCM Tag）**：位于文件尾部偏移 10 字节处，固定长度为 16 字节；
-- **密文数据区**：实际的加密数据负载封装于头部封装块与尾部封装块之间。
-
-解密引擎依据 AES-128-GCM 算法标准，在执行解密运算的同时校验数据尾部的认证标签；只有在标签认证完全匹配之后，程序才会将解密得到的明文数据持久化写入磁盘。
-
-### 动态链接库 Hook 与密钥捕获原理
-
-因为小而美 Android 客户端在运行期间可能同时加载操作系统自带的动态库与应用内部打包的 `libcrypto.so`，所以本实现为了避免硬编码内部函数偏移所带来的脆弱性，直接通过 `libaff_biz.so` 的导入表结构动态解析实际绑定的加密函数：
-
-1. **导入表特征校验与地址解析**：[Frida 脚本](tools/wechat4_key_hook.js)在确认目标环境处于 arm64 架构之后，比对 `libaff_biz.so+0x25786f0` 偏移处的 16 字节 PLT 指令序列；在特征匹配成功之后，脚本读取对应构建当中的全局偏移表（GOT）固定偏移，定位 `EVP_aes_128_gcm`、`EVP_EncryptInit_ex` 以及 `EVP_DecryptInit_ex` 在运行时的实际绑定地址，并校验该地址归属于应用程序沙箱目录内部的加密库；
-2. **算法关联与候选密钥提取**：脚本挂钩拦截加密与解密初始化函数，利用加密上下文对象将 AES-128-GCM 算法选择与后续的密钥设置调用相互关联，进而读取出 16 字节的候选对称密钥并传输至宿主机端的验证程序；
-3. **本地数据多重认证**：[验证程序](tools/capture_wechat4_key.py)从本地现有的 `RMFH` 备份文件当中提取初始向量、密文负载以及 GCM 认证标签，在内存当中对接收到的候选密钥执行逐项认证；只有当候选密钥成功通过至少一个本地备份文件的完整性认证之后，程序才会将该项有效密钥写入输出文件。
+`RMFH`/`RMFT` 完整头尾字段、`RoamKeyManager` 密钥轮换机制（30 天 / 1 GiB）、真实备份统计以及 Frida Hook 原理已迁移至 [RESEARCH.md](RESEARCH.md)。
 
 ## 参考文献
 
