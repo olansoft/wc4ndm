@@ -3,7 +3,7 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "wc4-backup-decrypt"
+name = "wc4ndm"
 version = "0.1.0"
 description = "Offline decryption of RMFH/RMFT containers in WeChat 4 backups"
 readme = "README.md"
@@ -14,7 +14,7 @@ dependencies = ["cryptography>=42", "tqdm>=4.66"]
 key = ["frida>=17.5.2"]
 
 [project.scripts]
-wc4ndm = "wc4_backup_decrypt.cli:backup_main"
+wc4ndm = "wc4ndm.cli:backup_main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/wc4_backup_decrypt"]
+packages = ["src/wc4ndm"]

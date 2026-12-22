@@ -60,7 +60,7 @@ xwechat_backup/wxid_<账号>/<设备哈希>/files/<备份编号>/   <- 单个备
 遇到未收录的构建时，`wc4ndm hook` 可直接解析 ELF64 AArch64 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）得到三个 `EVP_*` 导入的 GOT 槽，并解码 `adrp/ldr/add/br` PLT 桩生成签名：
 
 - `--from-device`：通过 `adb`（需 root）定位小而美实际加载的 `libaff_biz.so`，拉取到 `samples/libaff_biz_<名称>.so`（非 Tinker 路径保存为 `samples/libaff_biz_apk.so`）；多台设备时用 `--serial <序列号>` 指定，多个小而美进程时可用 `--pid <PID>` 指定目标进程。
-- `--write`：按 SHA-256 去重后，将该构建追加到 [wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js) 的 `BUILDS` 表。
+- `--write`：按 SHA-256 去重后，将该构建追加到 [wechat4_key_hook.js](src/wc4ndm/wechat4_key_hook.js) 的 `BUILDS` 表。
 - `--version`：指定写入 `BUILDS` 的版本标签（默认使用库文件名主干）。
 - `--json`：以 JSON 格式输出分析结果。
 

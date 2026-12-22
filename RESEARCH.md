@@ -27,7 +27,7 @@
 
 - `libaff_biz.so` 在 `0x1c3477c` 与 `0x1c372cc` 两处初始化逻辑中已同时支持 `AES-128-GCM`（16 字节密钥）、`AES-192-GCM`（24 字节密钥）与 `AES-256-GCM`（32 字节密钥，对应 `DebugEncrypt256`）。
 - 样本中 `hdr[8:11]` 为 `02 00 02` 的 `key_id = 0x64` 已在真机实测确认使用 **32 字节密钥（`AES-256-GCM`）**，`version = 2`、`enc_algo_ = 2`（`GCMEncrypterV2`），且已通过 GCM 校验。
-- [cli.py](src/wc4_backup_decrypt/cli.py) 已支持 16 / 24 / 32 字节密钥（`AES-128/192/256-GCM`），并通过 `--key-map` 读取 JSONL 映射表按 `hdr[11:19]` 自动选密；已对包含全部 40 组 `key_id`（含 `0x64` AES-256-GCM）的 28,916 个 `RMFH` 文件完成全量 GCM 校验并 100% 通过。
+- [cli.py](src/wc4ndm/cli.py) 已支持 16 / 24 / 32 字节密钥（`AES-128/192/256-GCM`），并通过 `--key-map` 读取 JSONL 映射表按 `hdr[11:19]` 自动选密；已对包含全部 40 组 `key_id`（含 `0x64` AES-256-GCM）的 28,916 个 `RMFH` 文件完成全量 GCM 校验并 100% 通过。
 
 ## 2. `RoamKeyManager` 密钥管理与轮换机制
 
@@ -55,7 +55,7 @@
 
 | 偏移项 | `8.0.81 + tinker 3aeb5517` | `tinker 5065f051` | 说明 |
 | --- | --- | --- | --- |
-| SHA-256 | `7020a5da...f633e0387` | `2bd319a8...98ebc7339` | 库校验和（完整值见 [wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js)） |
+| SHA-256 | `7020a5da...f633e0387` | `2bd319a8...98ebc7339` | 库校验和（完整值见 [wechat4_key_hook.js](src/wc4ndm/wechat4_key_hook.js)） |
 | `RMFH` / `RMFT` 魔数 | `0x96c19e` / `0x96c1a6` | `0x96e78e` / `0x96e796` | `.rodata` 中 8 字节魔数 |
 | `EVP_aes_128_gcm` 调用点 | `0x1c3477c` / `0x1c372cc` | `0x1c3cf14` / `0x1c3fa70` | 旁含 192/256 分支 |
 | `RMFH` / `RMFT` 解析入口 | `0x1c36c00`–`0x1c37350` | `0x1c3f56c`（`RMFH`）/ `0x1c3f604`（`RMFT`） | 读取 `hdr[11:19]` 作为 `key_id` |
@@ -102,11 +102,11 @@
 
 Android 端可能同时加载系统自带和应用内置的 `libcrypto.so`。为避免硬编码加密库内部偏移，当前实现通过 `libaff_biz.so` 的 GOT 定位运行时实际绑定的函数：
 
-1. **构建识别与地址解析**：[wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js) 确认目标为 arm64 且已加载 `libaff_biz.so` 后，依次比对 `BUILDS` 表中各构建在 `plt` 偏移处的 16 字节签名；命中后读取对应构建的 `cipher128`、`encrypt`、`decrypt` 三个 GOT 偏移，并校验解析出的函数属于路径包含 `/com.tencent.mm-` 的 `libcrypto.so`。新构建的偏移与签名由 [hook.py](src/wc4_backup_decrypt/hook.py) 自动从 ELF 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）和 `adrp/ldr/add/br` PLT 桩生成。
+1. **构建识别与地址解析**：[wechat4_key_hook.js](src/wc4ndm/wechat4_key_hook.js) 确认目标为 arm64 且已加载 `libaff_biz.so` 后，依次比对 `BUILDS` 表中各构建在 `plt` 偏移处的 16 字节签名；命中后读取对应构建的 `cipher128`、`encrypt`、`decrypt` 三个 GOT 偏移，并校验解析出的函数属于路径包含 `/com.tencent.mm-` 的 `libcrypto.so`。新构建的偏移与签名由 [hook.py](src/wc4ndm/hook.py) 自动从 ELF 动态段（`DT_JMPREL`、`DT_PLTRELSZ`、`DT_STRTAB`、`DT_SYMTAB`）和 `adrp/ldr/add/br` PLT 桩生成。
 2. **上下文关联与候选采集**：脚本调用 `EVP_aes_128_gcm()` 获取算法指针，挂钩 `EVP_EncryptInit_ex` 与 `EVP_DecryptInit_ex`，以 `EVP_CIPHER_CTX` 指针跟踪使用 AES-128-GCM 的上下文（改用其他算法时移除）；读取非空 16 字节候选密钥并去重后发往宿主机。
-3. **本地 GCM 校验**：[key.py](src/wc4_backup_decrypt/key.py) 在内存中用本地 `RMFH`/`RMFT` 文件校验候选密钥，首个通过至少一个文件认证的密钥以权限 `600` 写入输出文件。
+3. **本地 GCM 校验**：[key.py](src/wc4ndm/key.py) 在内存中用本地 `RMFH`/`RMFT` 文件校验候选密钥，首个通过至少一个文件认证的密钥以权限 `600` 写入输出文件。
 
-> 局限：当前 [wechat4_key_hook.js](src/wc4_backup_decrypt/wechat4_key_hook.js) 只捕获 16 字节 AES-128-GCM 候选密钥且未关联 `key_id`，[key.py](src/wc4_backup_decrypt/key.py) 在命中首个样本后即退出，无法一次收集多把历史密钥。
+> 局限：当前 [wechat4_key_hook.js](src/wc4ndm/wechat4_key_hook.js) 只捕获 16 字节 AES-128-GCM 候选密钥且未关联 `key_id`，[key.py](src/wc4ndm/key.py) 在命中首个样本后即退出，无法一次收集多把历史密钥。
 
 ### 4.1 实验探针真机验证（`tinker 5065f051` / `patch-9a569acf`）
 
